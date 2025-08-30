@@ -1,0 +1,257 @@
+-- LocalScript
+-- Place in StarterPlayerScripts
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+local Mouse = LocalPlayer:GetMouse()
+
+-- ===== GUI SETUP =====
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "CustomMenuGUI"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+-- Menu toggle button
+local menuButton = Instance.new("TextButton")
+menuButton.Size = UDim2.new(0,70,0,70)
+menuButton.Position = UDim2.new(1,-80,0,20)
+menuButton.BackgroundColor3 = Color3.fromRGB(0,0,0)
+menuButton.Text = ""
+menuButton.Parent = screenGui
+
+-- Menu frame
+local menuFrame = Instance.new("Frame")
+menuFrame.Size = UDim2.new(0,400,0,500)
+menuFrame.Position = UDim2.new(1,-420,0,100)
+menuFrame.BackgroundColor3 = Color3.fromRGB(30,30,30)
+menuFrame.Visible = false
+menuFrame.Parent = screenGui
+
+local layout = Instance.new("UIListLayout")
+layout.FillDirection = Enum.FillDirection.Vertical
+layout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+layout.VerticalAlignment = Enum.VerticalAlignment.Top
+layout.Padding = UDim.new(0,10)
+layout.Parent = menuFrame
+
+-- ===== FEATURE SYSTEM =====
+local features = {}
+local buttons = {}
+
+local function createToggle(name, callback)
+	local container = Instance.new("Frame")
+	container.Size = UDim2.new(1,-10,0,60)
+	container.BackgroundTransparency = 1
+	container.Parent = menuFrame
+
+	local button = Instance.new("TextButton")
+	button.Size = UDim2.new(0,150,0,60)
+	button.Position = UDim2.new(0,5,0,0)
+	button.BackgroundColor3 = Color3.fromRGB(50,50,50)
+	button.TextColor3 = Color3.fromRGB(255,255,255)
+	button.Font = Enum.Font.SourceSansBold
+	button.TextSize = 24
+	button.Text = name
+	button.Parent = container
+
+	local status = Instance.new("TextLabel")
+	status.Size = UDim2.new(0,100,0,60)
+	status.Position = UDim2.new(0,170,0,0)
+	status.BackgroundTransparency = 1
+	status.TextColor3 = Color3.fromRGB(255,255,255)
+	status.Font = Enum.Font.SourceSansBold
+	status.TextSize = 24
+	status.Text = "Off"
+	status.Parent = container
+
+	features[name] = false
+	buttons[name] = {Button = button, Status = status, Callback = callback}
+
+	button.MouseButton1Click:Connect(function()
+		features[name] = not features[name]
+		status.Text = features[name] and "On" or "Off"
+		callback(features[name])
+	end)
+end
+
+-- ===== ESP =====
+local function highlightCharacter(character)
+	if not character then return end
+	if character:FindFirstChild("PlayerHighlight") then return end
+
+	local highlight = Instance.new("Highlight")
+	highlight.Name = "PlayerHighlight"
+	highlight.Adornee = character
+	highlight.FillColor = Color3.fromRGB(0,255,0)
+	highlight.OutlineColor = Color3.fromRGB(255,255,255)
+	highlight.Parent = character
+end
+
+local function setESP(state)
+	if state then
+		for _,player in ipairs(Players:GetPlayers()) do
+			if player.Character then highlightCharacter(player.Character) end
+		end
+	else
+		for _,player in ipairs(Players:GetPlayers()) do
+			if player.Character then
+				local h = player.Character:FindFirstChild("PlayerHighlight")
+				if h then h:Destroy() end
+			end
+		end
+	end
+end
+createToggle("ESP", setESP)
+
+-- ===== AIMBOT =====
+local aimbotEnabled = false
+local aimbotTarget = nil
+local aimbotOption = "Head"
+
+local function getNearestPlayer()
+	local closestDist = math.huge
+	local closestPlayer = nil
+	for _,player in ipairs(Players:GetPlayers()) do
+		if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+			local part = (aimbotOption=="Head" and player.Character:FindFirstChild("Head")) or player.Character:FindFirstChild("HumanoidRootPart")
+			if part then
+				local screenPos,onScreen = workspace.CurrentCamera:WorldToViewportPoint(part.Position)
+				if onScreen then
+					local dist = (Vector2.new(screenPos.X,screenPos.Y)-Vector2.new(Mouse.X,Mouse.Y)).Magnitude
+					if dist < closestDist then
+						closestDist = dist
+						closestPlayer = player
+					end
+				end
+			end
+		end
+	end
+	return closestPlayer
+end
+
+RunService.RenderStepped:Connect(function()
+	if aimbotEnabled then
+		aimbotTarget = getNearestPlayer()
+		if aimbotTarget and aimbotTarget.Character then
+			local targetPart = (aimbotOption=="Head" and aimbotTarget.Character:FindFirstChild("Head")) or aimbotTarget.Character:FindFirstChild("HumanoidRootPart")
+			if targetPart then workspace.CurrentCamera.CFrame = CFrame.lookAt(workspace.CurrentCamera.CFrame.Position, targetPart.Position) end
+		end
+	end
+end)
+
+-- Aimbot GUI
+local aimbotContainer = Instance.new("Frame")
+aimbotContainer.Size = UDim2.new(1,-10,0,60)
+aimbotContainer.BackgroundTransparency = 1
+aimbotContainer.Parent = menuFrame
+
+local aimbotButton = Instance.new("TextButton")
+aimbotButton.Size = UDim2.new(0,150,0,60)
+aimbotButton.Position = UDim2.new(0,5,0,0)
+aimbotButton.BackgroundColor3 = Color3.fromRGB(50,50,50)
+aimbotButton.TextColor3 = Color3.fromRGB(255,255,255)
+aimbotButton.Font = Enum.Font.SourceSansBold
+aimbotButton.TextSize = 24
+aimbotButton.Text = "Aimbot"
+aimbotButton.Parent = aimbotContainer
+
+local aimbotStatus = Instance.new("TextLabel")
+aimbotStatus.Size = UDim2.new(0,100,0,60)
+aimbotStatus.Position = UDim2.new(0,170,0,0)
+aimbotStatus.BackgroundTransparency = 1
+aimbotStatus.TextColor3 = Color3.fromRGB(255,255,255)
+aimbotStatus.Font = Enum.Font.SourceSansBold
+aimbotStatus.TextSize = 24
+aimbotStatus.Text = "Off"
+aimbotStatus.Parent = aimbotContainer
+
+aimbotButton.MouseButton1Click:Connect(function()
+	aimbotEnabled = not aimbotEnabled
+	aimbotStatus.Text = aimbotEnabled and "On" or "Off"
+end)
+
+-- Dropdown Head/Chest
+local dropdownButton = Instance.new("TextButton")
+dropdownButton.Size = UDim2.new(0,120,0,60)
+dropdownButton.Position = UDim2.new(0,280,0,0)
+dropdownButton.BackgroundColor3 = Color3.fromRGB(50,50,50)
+dropdownButton.TextColor3 = Color3.fromRGB(255,255,255)
+dropdownButton.Font = Enum.Font.SourceSansBold
+dropdownButton.TextSize = 22
+dropdownButton.Text = "Target: Head"
+dropdownButton.Parent = aimbotContainer
+
+local targetOptions = {"Head","Chest"}
+local currentIndex = 1
+dropdownButton.MouseButton1Click:Connect(function()
+	currentIndex = currentIndex+1
+	if currentIndex>#targetOptions then currentIndex=1 end
+	aimbotOption = targetOptions[currentIndex]
+	dropdownButton.Text = "Target: "..aimbotOption
+end)
+
+-- ===== INFINITY JUMP =====
+local function setInfJump(state)
+	if state then
+		UserInputService.JumpRequest:Connect(function()
+			if LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+				LocalPlayer.Character:FindFirstChildOfClass("Humanoid"):ChangeState(Enum.HumanoidStateType.Jumping)
+			end
+		end)
+	end
+end
+createToggle("InfinityJump", setInfJump)
+
+-- ===== FLY =====
+local flying = false
+local flySpeed = 50
+local bodyVelocity = nil
+local flyControls = {Forward=false, Backward=false, Left=false, Right=false}
+
+-- Mobile joystick
+local joystickFrame = Instance.new("Frame")
+joystickFrame.Size = UDim2.new(0,200,0,200)
+joystickFrame.Position = UDim2.new(0,20,1,-220)
+joystickFrame.BackgroundTransparency = 0.5
+joystickFrame.BackgroundColor3 = Color3.fromRGB(50,50,50)
+joystickFrame.Parent = screenGui
+joystickFrame.Visible = false
+
+local function createDirButton(name,pos)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(0,60,0,60)
+	btn.Position = pos
+	btn.BackgroundColor3 = Color3.fromRGB(100,100,100)
+	btn.Text = name
+	btn.TextColor3 = Color3.fromRGB(255,255,255)
+	btn.Font = Enum.Font.SourceSansBold
+	btn.TextSize = 18
+	btn.AutoButtonColor = true
+	btn.Parent = joystickFrame
+	btn.TouchStarted:Connect(function() flyControls[name]=true end)
+	btn.TouchEnded:Connect(function() flyControls[name]=false end)
+end
+
+createDirButton("Forward", UDim2.new(0,70,0,0))
+createDirButton("Backward", UDim2.new(0,70,0,140))
+createDirButton("Left", UDim2.new(0,0,0,70))
+createDirButton("Right", UDim2.new(0,140,0,70))
+
+local function setFly(state)
+	local character = LocalPlayer.Character
+	if not character then return end
+	local hrp = character:FindFirstChild("HumanoidRootPart")
+	if not hrp then return end
+	flying = state
+	joystickFrame.Visible = state
+	if state then
+		bodyVelocity = Instance.new("BodyVelocity")
+		bodyVelocity.MaxForce = Vector3.new(1e5,1e5,1e5)
+		bodyVelocity.Velocity = Vector3.new(0,0,0)
+		bodyVelocity.Parent = hrp
+		RunService.RenderStepped:Connect(function()
+			if flying then
+				local move = Vector3.new()
+				if UserInputService.KeyboardEnabled then
+					if UserInputService:IsKeyDown(Enum.KeyCode.W) then move=move+workspace.CurrentCamera.C
